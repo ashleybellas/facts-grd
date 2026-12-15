@@ -3,9 +3,11 @@ import pyshtools as pysh
 import pytest
 import xarray as xr
 from click.testing import CliRunner
+from conftest import make_ocean_mask, make_unit_loading
 
 from facts_grd.catalog import CASES_BY_NAME
 from facts_grd.gauss_weights import gauss_weights
+from facts_grd.ocean_mask import JPLOceanMask
 from facts_grd.prepare import expand_totals, main, prepare_fingerprint, read_totals
 
 
@@ -79,47 +81,29 @@ def test_real_sample_matches_original_expansion(sample_totals):
 
 
 def test_preparation_mass_offset_and_mm_ratio(sample_totals, tmp_path):
-    load = tmp_path / "load.npz"
-    np.savez(load, t=[0.0, 1.0, 2.0], load=np.zeros((3, 2, 2)))
-    calls = []
-
-    def synthetic_mass_helper(loadfile, gsl, vz, grid_lon, grid_lat, nt):
-        # Synthetic normalization test, not Ashley's production ocean mask.
-        assert nt == 1 and loadfile["t"][nt] == 1.0
-        assert np.max(np.abs(gsl)) < 0.1 and np.max(np.abs(vz)) < 0.1
-        weights = np.cos(np.deg2rad(grid_lat[:, :-1]))
-        ocean = grid_lat[:, :-1] < 0.0
-        c = 0.001 - np.sum((gsl - vz)[:, :-1] * weights * ocean) / np.sum(
-            weights * ocean
-        )
-        calls.append(c)
-        return c
-
+    load = make_unit_loading(tmp_path / "load.npz")
+    mask = JPLOceanMask(make_ocean_mask(tmp_path / "mask.nc"))
     case = CASES_BY_NAME["glaciers_19_subantarctic_antarctic_islands"]
-    dataset = prepare_fingerprint(sample_totals, load, case, synthetic_mass_helper)
-    assert len(calls) == 1
+    dataset = prepare_fingerprint(sample_totals, load, case, mask)
     np.testing.assert_allclose(
         dataset.fp, dataset.fp_gsl - dataset.fp_vlm, rtol=0.0, atol=1.0e-14
     )
-    weights = np.cos(np.deg2rad(dataset.lat.values))[:, None]
-    ocean = dataset.lat.values[:, None] < 0.0
-    mean = np.sum(dataset.fp.values[:, :-1] * weights * ocean) / np.sum(
-        np.broadcast_to(weights * ocean, dataset.fp.values[:, :-1].shape)
-    )
+    grid_lon, grid_lat = np.meshgrid(dataset.lon.values, dataset.lat.values)
+    weights = np.cos(np.deg2rad(grid_lat)) * mask(grid_lat, grid_lon)
+    # Retain the original helper's full rectangular grid, including the 360-degree column.
+    mean = np.sum(dataset.fp.values * weights) / np.sum(weights)
     np.testing.assert_allclose(mean, 1.0, atol=1.0e-12)
     assert dataset.fp.attrs["units"] == "1"
     assert dataset.attrs["source_region"] == case.source_region
     assert dataset.attrs["fortran_epoch"] == 2
-    assert dataset.attrs["mass_conservation_offset_m"] == calls[0]
+    assert len(dataset.attrs["mass_conservation_helper_sha256"]) == 64
 
 
-def test_prepare_requires_original_mass_helper(sample_totals, tmp_path):
+def test_prepare_requires_ocean_mask_file(sample_totals, tmp_path):
     case = CASES_BY_NAME["glaciers_19_subantarctic_antarctic_islands"]
     loading = tmp_path / "loads"
     loading.mkdir()
-    np.savez(loading / case.load_filename, t=[0.0, 1.0, 2.0], load=np.zeros((3, 2, 2)))
-    helpers = tmp_path / "helpers"
-    helpers.mkdir()
+    make_unit_loading(loading / case.load_filename)
     output = tmp_path / "prepared"
     result = CliRunner().invoke(
         main,
@@ -128,8 +112,6 @@ def test_prepare_requires_original_mass_helper(sample_totals, tmp_path):
             str(sample_totals.parent),
             "--loading-dir",
             str(loading),
-            "--helper-dir",
-            str(helpers),
             "--output-dir",
             str(output),
             "--case",
@@ -137,7 +119,7 @@ def test_prepare_requires_original_mass_helper(sample_totals, tmp_path):
         ],
     )
     assert result.exit_code != 0
-    assert "original ComputeEustaticSeaLevel helper" in result.output
+    assert "--ocean-mask-file" in result.output
     assert not output.exists()
 
 
@@ -145,16 +127,8 @@ def test_prepare_cli_writes_all_fields_and_provenance(sample_totals, tmp_path):
     case = CASES_BY_NAME["glaciers_19_subantarctic_antarctic_islands"]
     loading = tmp_path / "loads"
     loading.mkdir()
-    np.savez(loading / case.load_filename, t=[0.0, 1.0, 2.0], load=np.zeros((3, 2, 2)))
-    helpers = tmp_path / "helpers"
-    helpers.mkdir()
-    # Synthetic helper only: checks the CLI plumbing without claiming to
-    # reproduce Ashley's unavailable production mask/conservation routine.
-    (helpers / "fun_ComputeEustaticSeaLevel.py").write_text(
-        "def ComputeEustaticSeaLevel(loadfile, gsl, vz, lon, lat, nt):\n"
-        "    assert nt == 1\n"
-        "    return 0.001\n"
-    )
+    make_unit_loading(loading / case.load_filename)
+    mask_file = make_ocean_mask(tmp_path / "mask.nc")
     output = tmp_path / "prepared"
     result = CliRunner().invoke(
         main,
@@ -163,8 +137,8 @@ def test_prepare_cli_writes_all_fields_and_provenance(sample_totals, tmp_path):
             str(sample_totals.parent),
             "--loading-dir",
             str(loading),
-            "--helper-dir",
-            str(helpers),
+            "--ocean-mask-file",
+            str(mask_file),
             "--output-dir",
             str(output),
             "--case",
@@ -178,8 +152,14 @@ def test_prepare_cli_writes_all_fields_and_provenance(sample_totals, tmp_path):
             dataset.fp, dataset.fp_gsl - dataset.fp_vlm, atol=1.0e-14
         )
         assert dataset.attrs["source_region"] == case.source_region
-        assert len(dataset.attrs["source_totals_sha256"]) == 64
-        assert len(dataset.attrs["mass_conservation_helper_sha256"]) == 64
+        for field in [
+            "source_totals_sha256",
+            "mass_conservation_helper_sha256",
+            "ocean_mask_sha256",
+        ]:
+            assert len(dataset.attrs[field]) == 64
+        assert dataset.attrs["ocean_mask_filename"] == mask_file.name
+        assert dataset.attrs["ocean_mask_variable"] == "land_mask"
         assert all(dataset[name].attrs["units"] == "1" for name in dataset.data_vars)
     assert case.case_name in result.output
     assert (output / "prepared_cases.csv").exists()

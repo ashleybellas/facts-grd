@@ -37,14 +37,19 @@ For a checkout next to `fingerprints/` and `loadinghistories2/` in `FACTS2/`:
 facts-grd-prepare \
   --totals-dir ../fingerprints/data \
   --loading-dir ../loadinghistories2/data \
-  --helper-dir /path/to/original/helpers \
+  --ocean-mask-file /path/to/SALGRD_JPLmsc_all_land.nc \
   --output-dir data/input/fingerprints
 ```
 
-The helper directory must provide `fun_ComputeEustaticSeaLevel.py`, its imports
-and the JPL mask configuration used for the original plots. That helper and
-the complete set of loads/responses are required; only one raw example was
-attached to this request. No mass-conservation step is skipped or guessed.
+The supplied `ComputeEustaticSeaLevel` calculation and its methodological
+comments are included in the package. The JPL mask path is now an explicit
+input. By default, it reads binary `land_mask` with `lat`/`lon` coordinates,
+using the original inversion, interpolation and threshold. `--mask-variable`
+and `--mask-kind ocean` support an equivalent binary ocean-mask variable.
+Use the same JPL mask dataset as your original figures.
+
+The complete set of loads/responses and the actual mask dataset remain external
+inputs; only one raw response example was attached to this request.
 
 This writes `fprint_ais_A-Ap.nc`, `fprint_gris_NO.nc`,
 `fprint_glaciers_19_subantarctic_antarctic_islands.nc`, etc., plus a CSV manifest.
@@ -127,9 +132,11 @@ uv run ruff format --check src tests --exclude gauss_weights.py
 
 Tests cover all 44 mappings, projection scaling in mm, periodic longitudes,
 input validation, RSL/GSL/VLM identity, and agreement with the original expansion
-code for the supplied real region-19 file. Tests using a synthetic mass helper
-check the interface and conservation algebra; they do not validate the missing
-production helper or the other 43 raw files.
+code for the supplied real region-19 file. The bundled mass-conservation helper
+matches your supplied function exactly, and all three prepared components match
+the computation blocks in your original plotting scripts. These checks use a
+synthetic load history and mask; the actual JPL dataset, production load histories
+and other 43 raw responses have not been verified here.
 
 The Dockerfile runs the localization CLI. Mount the prepared inputs and output
 directory under `/data` and pass the same options with container paths. The

@@ -43,6 +43,17 @@ normalization.
    GMSL**. Store `fp` (RSL), `fp_gsl`, `fp_vlm` in NetCDF with units `1` and a
    descriptive mm/mm attribute.
 
+The bundled helper retains the supplied calculation and comments: `c1` is the
+change in the median static ocean load multiplied by `917/1000` to convert
+metres of ice to metres of water; `c2` is the ocean-area-weighted mean of
+`-(GSL - VLM)`. Their sum is added to GSL. The full expanded grid, including
+its duplicate 360-degree column, is retained in this integration as in the
+original scripts. VLM receives no scalar offset.
+
+The mask reader inverts the binary JPL land mask, interpolates with
+`RegularGridInterpolator(bounds_error=False, fill_value=None)`, and thresholds
+at `>0.5`, preserving the original edge extrapolation and tie behavior.
+
 The file's epoch numbering is a load-history basis, not future projection years.
 The localization stage uses these static fingerprints to scale regional GMSL
 projections; it does not run a new time-dependent SLE calculation.
@@ -57,18 +68,22 @@ the established raw-file column selection above is preserved.
 - All 44 raw `totals.*` files (only region 19 was supplied with this request).
 - Their 44 matching `surfaceload_mice_1mmGMSL_..._xyt.npz` histories, as listed
   by the catalog. They are required for the existing mass-conservation method.
-- `fun_ComputeEustaticSeaLevel.py`, its imports (including the JPL ocean-mask
-  helper), and the mask file/configuration used for the original figures.
+- The same JPL mask NetCDF used for the original figures (normally
+  `SALGRD_JPLmsc_all_land.nc`, with binary `land_mask` on `lat`/`lon`). Supply
+  its path using `--ocean-mask-file`; the helper code is bundled.
 
-The exact mass-conservation helper was not included with this request.
-Preparation deliberately requires it. A constant offset cannot be recovered
-from the zero geoid monopole in `totals.*` alone. The runtime localization stage
-needs only the prepared NetCDFs and has no dependency on the private helpers.
+The supplied mass-conservation helper is included as `facts_grd/eustatic.py`.
+A constant offset cannot be recovered from the zero geoid monopole in
+`totals.*` alone; the matching load history and JPL mask remain necessary.
+The runtime localization stage needs only the prepared NetCDFs.
 
-Prepared NetCDFs record their input filenames and SHA256 hashes, helper hash,
+Prepared NetCDFs record their input filenames and SHA256 hashes, helper and mask hashes,
 selected epoch, smoothing radius, Earth radius, rotational factor and the
 mass-conservation offset. Keep the helper and mask provenance with the final
-data archive so that those files can be reproduced.
+data archive so that those files can be reproduced. Checked-in reference scripts
+under `tests/reference/` validate the supplied arithmetic against the packaged
+implementation. The mask reference's personal absolute path is replaced by a
+neutral placeholder; preparation uses the explicit mask path instead.
 
 ## Distribution
 

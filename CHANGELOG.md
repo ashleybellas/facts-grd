@@ -16,3 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Checks for projection units, matching sample/year coordinates, duplicate
   sources, correct budget/source lookup and periodic longitude interpolation.
 - Scientific-method comparison against the supplied real region-19 totals file.
+- Bundled supplied mass-conservation calculation with original methodological
+  notes, an explicit JPL mask NetCDF input and mask/helper provenance hashes.
+- Regression comparisons against the supplied RSL/GSL/VLM computation blocks
+  and the original JPL mask interpolation and threshold.

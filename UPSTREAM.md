@@ -14,8 +14,11 @@ https://github.com/fact-sealevel/grd-fingerprint/blob/prototype/wiring_a_gmsl_mo
 Ashley Bellas-Manley supplied the 44 regional loads, Fortran GRD response files,
 and RSL/GSL/VLM expansion method. This adaptation adds their source catalog,
 an explicit preparation step, dimensionless mm/mm fingerprints, and budget-aware
-lookup. The preparation step calls her existing `ComputeEustaticSeaLevel` helper;
-that helper and its JPL mask data must be supplied to reproduce her normalization.
+lookup. The preparation step bundles her supplied `ComputeEustaticSeaLevel`
+calculation, retaining its original method, notes and comments. Its mask-loader
+dependency is injected explicitly, and the portable JPL mask reader retains the
+original inversion, interpolation and threshold. The actual JPL mask NetCDF is
+an external preparation input.
 
 The Gaussian-weight implementation retains the Swenson/Sutterley/Jekeli notes
 and Ashley's degree-zero normalization as supplied in `gauss_weights.py`.

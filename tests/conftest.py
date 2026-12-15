@@ -57,3 +57,32 @@ def make_fingerprint(path, budget, source, factor=1.0, units="1"):
     )
     ds.to_netcdf(path)
     return path
+
+
+def make_unit_loading(path):
+    # A synthetic 1 mm ocean load in metres of ice, with a localized negative load.
+    water = 0.001 * 1000.0 / 917.0
+    load = np.zeros((3, 4, 6))
+    load[1] = water
+    load[1, 0, 0] = -0.02
+    load[2] = 2.0 * load[1]
+    np.savez(path, t=[0.0, 1.0, 2.0], load=load)
+    return path
+
+
+def make_ocean_mask(path):
+    lat = np.array([-89.5, -45.0, 0.0, 45.0, 89.5])
+    lon = np.linspace(0.5, 359.5, 13)
+    land = np.broadcast_to(
+        (lat[:, None] >= 0.0).astype(float), (lat.size, lon.size)
+    ).copy()
+    land[1, 4:7] = 1.0
+    dataset = xr.Dataset(
+        {
+            "land_mask": (("lat", "lon"), land),
+            "ocean_mask": (("lat", "lon"), 1.0 - land),
+        },
+        coords={"lat": lat, "lon": lon},
+    )
+    dataset.to_netcdf(path)
+    return path

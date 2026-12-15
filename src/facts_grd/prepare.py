@@ -1,16 +1,13 @@
 """Prepare FACTS2 NetCDF fingerprints from Ashley's Fortran totals files.
 
-The numerical sequence follows run_ExpandPlot_RSL_Totals_FACTS2.py. The
-original mass-conservation helper is supplied explicitly, together with the
-same JPL ocean-mask inputs it used for the reference plots. It is never
-replaced with a guessed constant or a global-land approximation.
+The numerical sequence follows the supplied RSL/GSL/VLM plotting scripts.
+The supplied mass-conservation calculation is bundled with the package;
+the original JPL mask is provided as an explicit NetCDF input.
 """
 
 import csv
 import hashlib
-import importlib.util
 import re
-import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -19,7 +16,9 @@ import numpy as np
 import xarray as xr
 
 from facts_grd.catalog import CASES, CASES_BY_NAME
+from facts_grd.eustatic import ComputeEustaticSeaLevel
 from facts_grd.gauss_weights import gauss_weights
+from facts_grd.ocean_mask import JPLOceanMask
 
 
 def read_totals(filename, lmax=100):
@@ -106,32 +105,11 @@ def expand_totals(filename, epoch_index=1, smoothing_km=300.0, lmax=100):
     return epochs, gsl_map, vz_map, lat, lon
 
 
-def load_mass_conservation_helper(helper_dir):
-    """Import the same user helper used for the reference figures."""
-    filename = Path(helper_dir).resolve() / "fun_ComputeEustaticSeaLevel.py"
-    if not filename.is_file():
-        raise FileNotFoundError(
-            f"Missing {filename}. Supply the original ComputeEustaticSeaLevel helper "
-            "and its ocean-mask dependencies; preparation cannot omit mass conservation."
-        )
-    # The helper's own imports (e.g., fun_LoadPresentDayJPLOceanMask) resolve here.
-    sys.path.insert(0, str(filename.parent))
-    try:
-        spec = importlib.util.spec_from_file_location(
-            "facts_grd_user_eustatic", filename
-        )
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-    finally:
-        sys.path.pop(0)
-    return module.ComputeEustaticSeaLevel
-
-
 def prepare_fingerprint(
     totals_file,
     load_file,
     case,
-    compute_eustatic,
+    ocean_mask_loader,
     epoch_index=1,
     smoothing_km=300.0,
     lmax=100,
@@ -156,7 +134,15 @@ def prepare_fingerprint(
         # this ensures the difference in volume contained between the sea surface and the ocean floor is equal to the difference in water volume on land
         # gsl & dz must have units [m], and the loadfile must have units m of ice
         # for function: ComputeEustaticSeaLevel.
-        c = compute_eustatic(loadfile, gsl_map, vz_map, grid_lon, grid_lat, epoch_index)
+        c = ComputeEustaticSeaLevel(
+            loadfile,
+            gsl_map,
+            vz_map,
+            grid_lon,
+            grid_lat,
+            epoch_index,
+            ocean_mask_loader=ocean_mask_loader,
+        )
     if np.size(c) != 1 or not np.all(np.isfinite(c)):
         raise ValueError(
             "ComputeEustaticSeaLevel must return one finite metre-valued offset."
@@ -210,7 +196,10 @@ def prepare_fingerprint(
             "rotational_potential_factor": 2.06865,
             "earth_radius_m": 6371.0e3,
             "mass_conservation_offset_m": float(np.asarray(c).item()),
-            "mass_conservation_method": "Original ComputeEustaticSeaLevel helper, metre inputs",
+            "mass_conservation_method": "Supplied ComputeEustaticSeaLevel: median static load and ocean-weighted GSL-VLM, metre inputs",
+            "mass_conservation_helper_sha256": hashlib.sha256(
+                Path(__file__).with_name("eustatic.py").read_bytes()
+            ).hexdigest(),
             "loading_method": (
                 "Uniform occupied Rounce cells, Gaussian-smoothed and area-normalized"
                 if case.budget_term == "glaciers"
@@ -236,10 +225,23 @@ def prepare_fingerprint(
     required=True,
 )
 @click.option(
-    "--helper-dir",
-    type=click.Path(exists=True, file_okay=False, path_type=Path),
+    "--ocean-mask-file",
+    type=click.Path(exists=True, dir_okay=False, path_type=Path),
     required=True,
-    help="Directory with the original ComputeEustaticSeaLevel helper and its imports/data configuration.",
+    help="The same JPL mask NetCDF used by LoadPresentDayJPLOceanMask.",
+)
+@click.option(
+    "--mask-variable",
+    default="land_mask",
+    show_default=True,
+    help="Binary mask variable in the NetCDF.",
+)
+@click.option(
+    "--mask-kind",
+    type=click.Choice(["land", "ocean"]),
+    default="land",
+    show_default=True,
+    help="Whether 1 identifies land or ocean in the source mask.",
 )
 @click.option(
     "--output-dir", type=click.Path(file_okay=False, path_type=Path), required=True
@@ -257,7 +259,9 @@ def prepare_fingerprint(
 def main(
     totals_dir,
     loading_dir,
-    helper_dir,
+    ocean_mask_file,
+    mask_variable,
+    mask_kind,
     output_dir,
     case_names,
     smoothing_km,
@@ -279,7 +283,9 @@ def main(
             raise FileNotFoundError(
                 "Missing preparation inputs:\n" + "\n".join(missing)
             )
-        compute_eustatic = load_mass_conservation_helper(helper_dir)
+        ocean_mask_loader = JPLOceanMask(
+            ocean_mask_file, variable=mask_variable, kind=mask_kind
+        )
         output_dir.mkdir(parents=True, exist_ok=True)
         manifest = []
         for case in cases:
@@ -287,13 +293,18 @@ def main(
                 totals_dir / case.totals_filename,
                 loading_dir / case.load_filename,
                 case,
-                compute_eustatic,
+                ocean_mask_loader,
                 epoch_index=1,
                 smoothing_km=smoothing_km,
             )
-            dataset.attrs["mass_conservation_helper_sha256"] = hashlib.sha256(
-                (helper_dir / "fun_ComputeEustaticSeaLevel.py").read_bytes()
-            ).hexdigest()
+            dataset.attrs.update(
+                {
+                    "ocean_mask_filename": ocean_mask_file.name,
+                    "ocean_mask_sha256": ocean_mask_loader.sha256,
+                    "ocean_mask_variable": mask_variable,
+                    "ocean_mask_kind": mask_kind,
+                }
+            )
             output_file = output_dir / case.fingerprint_filename
             dataset.to_netcdf(
                 output_file,
