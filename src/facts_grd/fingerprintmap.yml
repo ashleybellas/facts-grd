@@ -1,0 +1,93 @@
+# FACTS2: IMBIE AIS/GrIS basins and GTN-G glacier source keys
+# These paths refer to prepared NetCDFs, not raw Fortran totals.* files.
+ais:
+  A-Ap:
+    fingerprint: FPRINT/fprint_ais_A-Ap.nc
+  Ap-B:
+    fingerprint: FPRINT/fprint_ais_Ap-B.nc
+  B-C:
+    fingerprint: FPRINT/fprint_ais_B-C.nc
+  C-Cp:
+    fingerprint: FPRINT/fprint_ais_C-Cp.nc
+  Cp-D:
+    fingerprint: FPRINT/fprint_ais_Cp-D.nc
+  D-Dp:
+    fingerprint: FPRINT/fprint_ais_D-Dp.nc
+  Dp-E:
+    fingerprint: FPRINT/fprint_ais_Dp-E.nc
+  E-Ep:
+    fingerprint: FPRINT/fprint_ais_E-Ep.nc
+  Ep-F:
+    fingerprint: FPRINT/fprint_ais_Ep-F.nc
+  F-G:
+    fingerprint: FPRINT/fprint_ais_F-G.nc
+  G-H:
+    fingerprint: FPRINT/fprint_ais_G-H.nc
+  H-Hp:
+    fingerprint: FPRINT/fprint_ais_H-Hp.nc
+  Hp-I:
+    fingerprint: FPRINT/fprint_ais_Hp-I.nc
+  I-Ipp:
+    fingerprint: FPRINT/fprint_ais_I-Ipp.nc
+  Ipp-J:
+    fingerprint: FPRINT/fprint_ais_Ipp-J.nc
+  J-Jpp:
+    fingerprint: FPRINT/fprint_ais_J-Jpp.nc
+  Jpp-K:
+    fingerprint: FPRINT/fprint_ais_Jpp-K.nc
+  K-A:
+    fingerprint: FPRINT/fprint_ais_K-A.nc
+gris:
+  'NO':
+    fingerprint: FPRINT/fprint_gris_NO.nc
+  NW:
+    fingerprint: FPRINT/fprint_gris_NW.nc
+  NE:
+    fingerprint: FPRINT/fprint_gris_NE.nc
+  CW:
+    fingerprint: FPRINT/fprint_gris_CW.nc
+  CE:
+    fingerprint: FPRINT/fprint_gris_CE.nc
+  SW:
+    fingerprint: FPRINT/fprint_gris_SW.nc
+  SE:
+    fingerprint: FPRINT/fprint_gris_SE.nc
+glaciers:
+  01_alaska:
+    fingerprint: FPRINT/fprint_glaciers_01_alaska.nc
+  02_western_canada_usa:
+    fingerprint: FPRINT/fprint_glaciers_02_western_canada_usa.nc
+  03_arctic_canada_north:
+    fingerprint: FPRINT/fprint_glaciers_03_arctic_canada_north.nc
+  04_arctic_canada_south:
+    fingerprint: FPRINT/fprint_glaciers_04_arctic_canada_south.nc
+  05_greenland_periphery:
+    fingerprint: FPRINT/fprint_glaciers_05_greenland_periphery.nc
+  06_iceland:
+    fingerprint: FPRINT/fprint_glaciers_06_iceland.nc
+  07_svalbard_jan_mayen:
+    fingerprint: FPRINT/fprint_glaciers_07_svalbard_jan_mayen.nc
+  08_scandinavia:
+    fingerprint: FPRINT/fprint_glaciers_08_scandinavia.nc
+  09_russian_arctic:
+    fingerprint: FPRINT/fprint_glaciers_09_russian_arctic.nc
+  10_north_asia:
+    fingerprint: FPRINT/fprint_glaciers_10_north_asia.nc
+  11_central_europe:
+    fingerprint: FPRINT/fprint_glaciers_11_central_europe.nc
+  12_caucasus_middle_east:
+    fingerprint: FPRINT/fprint_glaciers_12_caucasus_middle_east.nc
+  13_central_asia:
+    fingerprint: FPRINT/fprint_glaciers_13_central_asia.nc
+  14_south_asia_west:
+    fingerprint: FPRINT/fprint_glaciers_14_south_asia_west.nc
+  15_south_asia_east:
+    fingerprint: FPRINT/fprint_glaciers_15_south_asia_east.nc
+  16_low_latitudes:
+    fingerprint: FPRINT/fprint_glaciers_16_low_latitudes.nc
+  17_southern_andes:
+    fingerprint: FPRINT/fprint_glaciers_17_southern_andes.nc
+  18_new_zealand:
+    fingerprint: FPRINT/fprint_glaciers_18_new_zealand.nc
+  19_subantarctic_antarctic_islands:
+    fingerprint: FPRINT/fprint_glaciers_19_subantarctic_antarctic_islands.nc
