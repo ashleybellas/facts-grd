@@ -1,19 +1,37 @@
 [project]
-name = "module-template"
+name = "facts-grd"
 version = "0.1.0"
-description = "Add your description here"
+description = "FACTS2 GRD localization using IMBIE basin and GTN-G glacier fingerprints"
 readme = "README.md"
 authors = [
-    { name = "AUTHOR NAME", #Add your name here
-    email = "author@email.com" } #Add your email here
+    { name = "Ashley Bellas-Manley" },
+    { name = "Emma Marshall" },
 ]
-requires-python = ">=3.13"
+requires-python = ">=3.11"
 dependencies = [
-    "click>=8.4.2",
+    "click>=8.1,<9",
+    "numpy>=1.24,<3",
+    "scipy>=1.10,<2",
+    "xarray>=2023.1",
+    "netCDF4>=1.6",
+    "PyYAML>=6",
+    "dask[array]>=2023.1",
 ]
 
 [project.scripts]
-module-template = "module_template.cli:main"
+facts-grd = "facts_grd.cli:main"
+grd-fingerprinting = "facts_grd.cli:main"
+facts-grd-prepare = "facts_grd.prepare:main"
+
+[project.optional-dependencies]
+prepare = ["pyshtools>=4.10"]
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff>=0.9"]
+
+[tool.ruff]
+# Preserve the supplied scientific helper, its historical notes and normalization verbatim.
+extend-exclude = ["src/facts_grd/gauss_weights.py", "src/facts_grd/eustatic.py", "tests/reference"]
 
 [build-system]
 requires = ["uv_build>=0.8.11,<0.9.0"]
